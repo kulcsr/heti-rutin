@@ -3,6 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Heti rutin">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0e151b">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
 <title>Heti rutin</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -287,10 +294,16 @@ var state=blank();
 try{var raw=localStorage.getItem(STORE_KEY);if(raw)state=normalize(JSON.parse(raw));}catch(e){}
 var view={date:todayKey(),week:monday(todayKey()),wtype:null};
 var sync={mode:"local",ref:null};
+var store={ok:(function(){try{var k="__probe";localStorage.setItem(k,"1");var ok=localStorage.getItem(k)==="1";localStorage.removeItem(k);return ok;}catch(e){return false;}})(),last:null};
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}
 
 function day(k){if(!state.days[k])state.days[k]={};return state.days[k];}
 function save(){
-  try{localStorage.setItem(STORE_KEY,JSON.stringify(state));}catch(e){}
+  var txt=JSON.stringify(state);
+  try{localStorage.setItem(STORE_KEY,txt);store.ok=localStorage.getItem(STORE_KEY)===txt;}catch(e){store.ok=false;}
+  if(store.ok)store.last=new Date();
+  var el=document.getElementById("status");if(el)el.outerHTML=statusHTML();
+  if(!store.ok)toast("Nem sikerült menteni! Nézd meg a figyelmeztetést a Ma fülön.");
   if(!sync.ref)return;
   sync.dirty=true;clearTimeout(sync.timer);sync.timer=setTimeout(flush,900);
 }
@@ -367,7 +380,9 @@ var toastT;function toast(msg){var el=document.getElementById("toast");el.textCo
 function setMode(m){sync.mode=m;var el=document.getElementById("status");if(el)el.outerHTML=statusHTML();}
 function statusHTML(){
   var map={ok:["ok","Mentve a fiókodba"],connecting:["wait","Kapcsolódás…"],local:["ok","Mentve ezen az eszközön"],slow:["wait","A tárhely most nem érhető el"]};
-  var s=map[sync.mode]||map.local;return '<span class="status" id="status"><span class="dot '+s[0]+'"></span>'+s[1]+'</span>';
+  if(!store.ok)return '<span class="status" id="status" style="color:var(--bad)"><span class="dot" style="background:var(--bad)"></span>Nem tud menteni</span>';
+  var s=store.last?["ok","Mentve "+pad(store.last.getHours())+":"+pad(store.last.getMinutes())]:(map[sync.mode]||map.local);
+  return '<span class="status" id="status"><span class="dot '+s[0]+'"></span>'+s[1]+'</span>';
 }
 function phaseChip(k){var w=weekNo(k);if(w<1)return '<span class="chip plain">Indulás: '+fmtShort(state.start)+'</span>';
   var p=PHASES[phase(k)-1];return '<span class="chip">'+w+'. hét</span><span class="chip plain">'+p.t+'</span>';}
@@ -380,6 +395,7 @@ function vToday(){
     '<div class="toprow"><div class="datenav"><button class="iconbtn" data-act="day" data-n="-1" aria-label="Előző nap">‹</button>'+
     '<span>'+fmtLong(k)+'</span><button class="iconbtn" data-act="day" data-n="1" aria-label="Következő nap">›</button></div>'+
     (k!==t?'<button class="btn ghost small" data-act="today">Ugrás mára</button>':'')+'</div><div class="chips">'+phaseChip(k)+(isBad(k)?'<span class="chip warn">Túlórás hét</span>':'')+'</div></header>';
+  if(!store.ok)html+='<section class="note" role="alert"><b>A böngésző nem engedi menteni az adatokat.</b> Amit beírsz, az app bezárásakor elveszik. Leggyakoribb okok: privát böngészés, a Safariban bekapcsolt „Minden cookie letiltása”, vagy ha egy másik alkalmazásból (pl. levelezőből, Claude-ból) nyitottad meg. Nyisd meg sima Safariban, és tedd ki a főképernyőre.</section>';
   html+='<section class="card hero"><div class="toprow"><div><span class="muted small">A mai mozgás</span><h2>'+esc(p.move)+'</h2><span class="muted small">'+esc(p.desc||"")+'</span></div></div>';
   if(p.type==="A"||p.type==="B"||p.type==="C"||p.type==="mini")html+='<div><a class="btn" style="display:inline-flex;align-items:center;text-decoration:none" href="#edzes">Edzés megnyitása</a></div>';
   html+='</section>';
@@ -431,6 +447,7 @@ function vWeek(){
   html+='<section class="card"><h3>Beállítások</h3><div class="field"><label for="startdate">A program első napja</label><input type="date" id="startdate" value="'+state.start+'"></div>'+
     '<div class="field"><button class="btn ghost small" data-act="copy">Adatok másolása (biztonsági mentés)</button></div>'+
     '<span class="muted small">Az adatok ezen a böngészőn tárolódnak. Másik eszközre úgy viszed át, hogy itt kimásolod, ott beilleszted.</span>'+
+    '<div class="field"><button class="btn ghost small" data-act="dl">Mentés letöltése fájlba</button><label class="btn ghost small" for="impfile" style="display:inline-flex;align-items:center">Visszatöltés fájlból</label><input type="file" id="impfile" accept="application/json,.json" style="display:none"></div>'+
     '<form class="field" data-form="import"><input id="importtxt" placeholder="Mentés beillesztése" aria-label="Mentés beillesztése"><button class="btn small" type="submit">Visszatöltés</button></form></section>';
   return html;
 }
@@ -699,10 +716,12 @@ document.addEventListener("click",function(ev){
   else if(a==="shopreset"){state.shop={};save();render();toast("A lista üres, mehet a következő bevásárlás");}
   else if(a==="delw"){delete state.weights[b.dataset.k];save();render();}
   else if(a==="delws"){delete state.waist[b.dataset.k];save();render();}
+  else if(a==="dl"){try{var blob=new Blob([JSON.stringify(state)],{type:"application/json"}),u=URL.createObjectURL(blob),ln=document.createElement("a");ln.href=u;ln.download="heti-rutin-mentes-"+todayKey()+".json";document.body.appendChild(ln);ln.click();setTimeout(function(){URL.revokeObjectURL(u);ln.remove();},1000);toast("Mentés letöltve");}catch(e){toast("A letöltés nem sikerült");}}
   else if(a==="copy"){var txt=JSON.stringify(state);if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(function(){toast("Kimásolva a vágólapra");},function(){toast("A másolás nem sikerült ebben a nézetben");});}else toast("A másolás nem sikerült ebben a nézetben");}
 });
-document.addEventListener("change",function(ev){
+function onField(ev){
   var t=ev.target;
+  if(t.id==="impfile"&&ev.type==="change"&&t.files&&t.files[0]){var rd=new FileReader();rd.onload=function(){try{var o=JSON.parse(rd.result);if(!o||!o.days)throw 0;state=normalize(o);save();render();toast("Adatok visszatöltve");}catch(e){toast("Ez nem egy érvényes mentésfájl");}};rd.readAsText(t.files[0]);return;}
   if(t.dataset.num){var v=parseInt(t.value,10);var d=day(view.date);if(isFinite(v)&&v>=0)d[t.dataset.num]=v;else delete d[t.dataset.num];save();pendingRender=true;}
   else if(t.dataset.log!=null){
     var p=plan(view.date),k=view.date,type=view.wtype||(state.logs[k]&&state.logs[k].type)||((p.type==="A"||p.type==="B"||p.type==="C")?p.type:"A");
@@ -711,8 +730,10 @@ document.addEventListener("change",function(ev){
     var ex=state.logs[k].ex;if(!ex[e.n])ex[e.n]=[];var si=Number(t.dataset.set);while(ex[e.n].length<=si)ex[e.n].push({});
     var val=t.value.trim().replace(",",".");if(val)ex[e.n][si][t.dataset.f]=val;else delete ex[e.n][si][t.dataset.f];save();
   }
-  else if(t.id==="startdate"&&/^\d{4}-\d{2}-\d{2}$/.test(t.value)){state.start=t.value;save();pendingRender=true;toast("Új kezdőnap: "+fmtShort(t.value));}
-});
+  else if(t.id==="startdate"&&/^\d{4}-\d{2}-\d{2}$/.test(t.value)){state.start=t.value;save();pendingRender=true;if(ev.type==="change")toast("Új kezdőnap: "+fmtShort(t.value));}
+}
+document.addEventListener("change",onField);
+document.addEventListener("input",function(ev){if(ev.target.dataset.num||ev.target.dataset.log!=null)onField(ev);});
 document.addEventListener("submit",function(ev){
   ev.preventDefault();var f=ev.target.dataset.form;
   if(f==="import"){try{var o=JSON.parse(document.getElementById("importtxt").value);if(!o||!o.days)throw 0;state=normalize(o);save();render();toast("Adatok visszatöltve");}catch(e){toast("Ez nem egy érvényes mentés. Másold ki újra a teljes szöveget.");}return;}
