@@ -450,15 +450,13 @@ function vWeek(){
   html+='<section class="card" id="health"><h3>Összekötés az Apple Health-tel</h3>'+
     '<span class="muted small">Egyszer kell beállítani, kb. 5 perc. Utána a Ma fülön a „Friss adat a Health-ből” gomb beírja a mai lépésszámot és a legutóbbi testsúlyt.</span>'+
     '<ol class="hsteps">'+
-    '<li>Nyisd meg a <b>Parancsok</b> appot, és koppints a <b>+</b> jelre. Nevezd el: <code>Heti rutin</code>.</li>'+
-    '<li>Add hozzá: <b>Egészségügyi minták keresése</b> (Find Health Samples). Típus: <b>Lépések</b>, feltétel: <b>Kezdő dátum ma van</b>, csoportosítás: <b>Nap</b>.</li>'+
-    '<li>Add hozzá: <b>Statisztika kiszámítása</b> (Calculate Statistics), művelet: <b>Összeg</b>.</li>'+
-    '<li>Add hozzá még egyszer: <b>Egészségügyi minták keresése</b>. Típus: <b>Testtömeg</b> (Weight), rendezés: <b>Kezdő dátum</b>, sorrend: <b>Legújabb elöl</b>, korlát: <b>1</b>.</li>'+
-    '<li>Add hozzá: <b>Szöveg</b> (Text), és írd bele: <code>HETIRUTIN;steps=</code> + a <b>Statisztika</b> változó + <code>;weight=</code> + az utolsó <b>Egészségügyi minták</b> változó.</li>'+
-    '<li>Add hozzá: <b>Másolás a vágólapra</b> (Copy to Clipboard). Kész.</li>'+
-    '<li>Első futtatáskor engedélyezd a hozzáférést a Health adatokhoz.</li>'+
+    '<li>Nyisd meg a <b>Parancsok</b> appot, koppints a <b>+</b> jelre, és nevezd el: <code>Heti rutin</code>.</li>'+
+    '<li>Koppints a <b>Művelet hozzáadása</b> gombra, írd be a keresőbe: <code>egészség</code>, és válaszd az <b>Egészségügyi minták keresése</b> műveletet. Koppints a kék „Minták” szóra, és válaszd: <b>Lépések</b>. Ellenőrizd, hogy a feltétel <b>Kezdő dátum: ma</b> legyen.</li>'+
+    '<li>Írd be a keresőbe: <code>statisztika</code>, és add hozzá a <b>Statisztika kiszámítása</b> műveletet. A kék szóra koppintva válaszd: <b>Összeg</b>.</li>'+
+    '<li>Írd be a keresőbe: <code>vágólap</code>, és add hozzá a <b>Másolás a vágólapra</b> műveletet. Kész, mentsd el.</li>'+
+    '<li>Futtasd le egyszer, és engedélyezd a Health hozzáférést.</li>'+
     '</ol>'+
-    '<span class="muted small"><b>Használat:</b> futtasd a parancsot (a Parancsok appból, a főképernyőről vagy a lezárási képernyőről), majd az appban koppints a „Friss adat a Health-ből” gombra, és engedélyezd a beillesztést. Ha a súly nem változott a legutóbbi bejegyzés óta, nem rögzít újat.</span></section>';
+    '<span class="muted small"><b>Használat:</b> futtasd a parancsot (a Parancsok appból, a főképernyőről vagy a lezárási képernyőről), majd az appban koppints a „Friss adat a Health-ből” gombra, és engedélyezd a beillesztést. Ez az egyszerű változat csak a lépésszámot hozza át, a súlyt továbbra is a Súly fülön írod be.</span></section>';
   html+='<section class="card"><h3>Beállítások</h3><div class="field"><label for="startdate">A program első napja</label><input type="date" id="startdate" value="'+state.start+'"></div>'+
     '<div class="field"><button class="btn ghost small" data-act="copy">Adatok másolása (biztonsági mentés)</button></div>'+
     '<span class="muted small">Az adatok ezen a böngészőn tárolódnak. Másik eszközre úgy viszed át, hogy itt kimásolod, ott beilleszted.</span>'+
@@ -600,6 +598,7 @@ function muscleMap(name){
 }
 function applyHealth(txt){
   txt=String(txt||"");
+  if(!/HETIRUTIN/i.test(txt)&&/^[\d\s\u00a0\u202f.,]+$/.test(txt.trim()))txt="HETIRUTIN;steps="+txt.trim();
   if(!/HETIRUTIN/i.test(txt)){toast("Nincs Health adat a vágólapon. Előbb futtasd a „Heti rutin” parancsot.");return;}
   var t=todayKey(),msg=[];
   var ms=txt.match(/steps=([^;\n]*)/i);
