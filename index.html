@@ -162,6 +162,9 @@ details.help ol{margin:10px 0 0;padding-left:20px;display:flex;flex-direction:co
 .entries{display:flex;flex-direction:column}
 .entry{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
 .entry:first-child{border-top:0}
+.linkbtn{background:none;border:0;color:var(--accent);font-weight:600;font-size:14px;padding:6px 0 0;cursor:pointer;display:block;text-align:left}
+.hsteps{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:8px;font-size:15px}
+.hsteps code{background:var(--bg);border-radius:5px;padding:1px 5px;font-size:13px}
 .del{background:none;border:0;color:var(--muted);cursor:pointer;font-size:14px;padding:6px 8px;border-radius:6px}
 .chart svg{width:100%;height:auto;display:block}
 .chart .grid{stroke:var(--line);stroke-width:1}
@@ -410,7 +413,7 @@ function vToday(){
       var v=d[h.id];var tag='';
       if(h.goal!=null&&v!=null)tag=ok?'<span class="ok-tag">Megvan</span>':'';
       if(h.max!=null)tag=(v||0)>h.max?'<span class="bad-tag">Több a tervezettnél</span>':'';
-      html+='<div class="row"><div class="lbl">'+esc(h.l)+' '+tag+(h.sub?'<small>'+esc(h.sub)+'</small>':'')+'</div>'+
+      html+='<div class="row"><div class="lbl">'+esc(h.l)+' '+tag+(h.sub?'<small>'+esc(h.sub)+'</small>':'')+(h.id==="steps"&&k===t?'<button class="linkbtn" data-act="health">↻ Friss adat a Health-ből</button>':'')+'</div>'+
         '<div class="stepper"><button data-act="inc" data-id="'+h.id+'" data-n="-'+h.step+'" aria-label="Csökkentés">−</button>'+
         '<input id="n-'+h.id+'" inputmode="numeric" pattern="[0-9]*" data-num="'+h.id+'" value="'+(v!=null?v:'')+'" placeholder="0" aria-label="'+esc(h.l)+'">'+
         '<button data-act="inc" data-id="'+h.id+'" data-n="'+h.step+'" aria-label="Növelés">+</button></div></div>';
@@ -444,6 +447,18 @@ function vWeek(){
   html+='<section class="card"><h2>Bevezetés lépésenként</h2><div>';
   PHASES.forEach(function(p,i){html+='<div class="phase'+(i===ph-1&&weekNo(m)>=1?' cur':'')+'"><span class="n">'+p.n+'</span><div><b>'+p.t+'</b><ul class="small">'+p.items.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul></div></div>';});
   html+='</div></section>';
+  html+='<section class="card" id="health"><h3>Összekötés az Apple Health-tel</h3>'+
+    '<span class="muted small">Egyszer kell beállítani, kb. 5 perc. Utána a Ma fülön a „Friss adat a Health-ből” gomb beírja a mai lépésszámot és a legutóbbi testsúlyt.</span>'+
+    '<ol class="hsteps">'+
+    '<li>Nyisd meg a <b>Parancsok</b> appot, és koppints a <b>+</b> jelre. Nevezd el: <code>Heti rutin</code>.</li>'+
+    '<li>Add hozzá: <b>Egészségügyi minták keresése</b> (Find Health Samples). Típus: <b>Lépések</b>, feltétel: <b>Kezdő dátum ma van</b>, csoportosítás: <b>Nap</b>.</li>'+
+    '<li>Add hozzá: <b>Statisztika kiszámítása</b> (Calculate Statistics), művelet: <b>Összeg</b>.</li>'+
+    '<li>Add hozzá még egyszer: <b>Egészségügyi minták keresése</b>. Típus: <b>Testtömeg</b> (Weight), rendezés: <b>Kezdő dátum</b>, sorrend: <b>Legújabb elöl</b>, korlát: <b>1</b>.</li>'+
+    '<li>Add hozzá: <b>Szöveg</b> (Text), és írd bele: <code>HETIRUTIN;steps=</code> + a <b>Statisztika</b> változó + <code>;weight=</code> + az utolsó <b>Egészségügyi minták</b> változó.</li>'+
+    '<li>Add hozzá: <b>Másolás a vágólapra</b> (Copy to Clipboard). Kész.</li>'+
+    '<li>Első futtatáskor engedélyezd a hozzáférést a Health adatokhoz.</li>'+
+    '</ol>'+
+    '<span class="muted small"><b>Használat:</b> futtasd a parancsot (a Parancsok appból, a főképernyőről vagy a lezárási képernyőről), majd az appban koppints a „Friss adat a Health-ből” gombra, és engedélyezd a beillesztést. Ha a súly nem változott a legutóbbi bejegyzés óta, nem rögzít újat.</span></section>';
   html+='<section class="card"><h3>Beállítások</h3><div class="field"><label for="startdate">A program első napja</label><input type="date" id="startdate" value="'+state.start+'"></div>'+
     '<div class="field"><button class="btn ghost small" data-act="copy">Adatok másolása (biztonsági mentés)</button></div>'+
     '<span class="muted small">Az adatok ezen a böngészőn tárolódnak. Másik eszközre úgy viszed át, hogy itt kimásolod, ott beilleszted.</span>'+
@@ -583,6 +598,20 @@ function muscleMap(name){
     '<span><i class="s"></i><span><b>Besegít:</b> '+on.s.map(function(i){return MNAME[i];}).join(", ")+'</span></span></div>';
   return '<div class="musc">'+svg+leg+'</div>';
 }
+function applyHealth(txt){
+  txt=String(txt||"");
+  if(!/HETIRUTIN/i.test(txt)){toast("Nincs Health adat a vágólapon. Előbb futtasd a „Heti rutin” parancsot.");return;}
+  var t=todayKey(),msg=[];
+  var ms=txt.match(/steps=([^;\n]*)/i);
+  if(ms){var raw=ms[1].replace(/[\s\u00a0\u202f]/g,"");if(/^\d{1,3}(\.\d{3})+$/.test(raw))raw=raw.replace(/\./g,"");var v=num(raw);
+    if(v!=null&&v>=0&&v<200000){v=Math.round(v);day(t).steps=v;msg.push(v.toLocaleString("hu-HU")+" lépés");}}
+  var mw=txt.match(/weight=([^;\n]*)/i);
+  if(mw){var w=num(mw[1].replace(/[\s\u00a0\u202f]/g,"").replace(/kg/i,""));
+    if(w!=null&&w>30&&w<250){w=Math.round(w*10)/10;var ks=Object.keys(state.weights).sort(),lastW=ks.length?state.weights[ks[ks.length-1]]:null;
+      if(lastW===null||Math.abs(lastW-w)>=0.05){state.weights[t]=w;msg.push(fmtKg(w)+" kg");}}}
+  save();view.date=t;render();
+  toast(msg.length?"Frissítve: "+msg.join(", "):"Nem találtam új adatot");
+}
 function lastLog(k,name){
   var ks=Object.keys(state.logs).filter(function(x){return x<k;}).sort().reverse();
   for(var i=0;i<ks.length;i++){var l=state.logs[ks[i]];if(l&&l.ex&&l.ex[name]&&l.ex[name].some(function(s){return s&&(s.kg||s.r);}))return {k:ks[i],sets:l.ex[name]};}
@@ -716,6 +745,10 @@ document.addEventListener("click",function(ev){
   else if(a==="shopreset"){state.shop={};save();render();toast("A lista üres, mehet a következő bevásárlás");}
   else if(a==="delw"){delete state.weights[b.dataset.k];save();render();}
   else if(a==="delws"){delete state.waist[b.dataset.k];save();render();}
+  else if(a==="health"){
+    if(!navigator.clipboard||!navigator.clipboard.readText){toast("Ez a böngésző nem engedi a beillesztést");return;}
+    navigator.clipboard.readText().then(applyHealth,function(){toast("A beillesztést nem engedélyezted. Próbáld újra, és koppints a Beillesztés gombra.");});
+  }
   else if(a==="dl"){try{var blob=new Blob([JSON.stringify(state)],{type:"application/json"}),u=URL.createObjectURL(blob),ln=document.createElement("a");ln.href=u;ln.download="heti-rutin-mentes-"+todayKey()+".json";document.body.appendChild(ln);ln.click();setTimeout(function(){URL.revokeObjectURL(u);ln.remove();},1000);toast("Mentés letöltve");}catch(e){toast("A letöltés nem sikerült");}}
   else if(a==="copy"){var txt=JSON.stringify(state);if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(function(){toast("Kimásolva a vágólapra");},function(){toast("A másolás nem sikerült ebben a nézetben");});}else toast("A másolás nem sikerült ebben a nézetben");}
 });
